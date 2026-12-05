@@ -1,10 +1,10 @@
 {
-  "version": 18,
-  "date": "2026-11-13",
+  "version": 19,
+  "date": "2026-12-05",
   "strings": 109906,
   "game_steam_build": 26650308,
   "game_updated": "2026-11-13",
   "league": "Runes of Aldur",
-  "release": "v1.6.12",
+  "release": "v1.6.13",
   "game_version": "0.5.5f"
 }
