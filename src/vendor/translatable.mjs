@@ -14,6 +14,10 @@ const SKIP_COLUMNS = new Set(['Id']);
 // same words are legitimate DISPLAY text in other tables (AchievementItems.Name,
 // NPCPortraits.Name) which we still want translated.
 const SKIP_TABLE_COLUMNS = new Set([
+  // PoE2 1.0 (11.12.2026): key_columns_scan — ключ анімації монстра
+  'MonsterVarieties.Stance', 'Achievements.', 'PassiveSkills.',  // безіменні колонки 1.0 (ID, службові підказки)
+  // PoE2 1.0 (11.12.2026, Antigravity): службові/биті колонки
+  'Ascendancy.CoordinateRect', 'Ascendancy.RGBFlavourTextColour', 'Colours.Item', 'Colours.RgbCode', 'GroundEffects.EndEffect', 'MonsterAggroAudio.Audio', 'Music.Name', 'MysteryBoxes.BoxId', 'MysteryBoxes.BundleId', 'MysteryBoxes.Gradient', 'MysteryBoxes.Logo', 'PassiveSkills.AtlasNodeGroup', 'ShopItemRecommendation.Mtx', 'SingleGroundLaser.', 'TryTheNewLeagueVersions.Logo', 'MicrotransactionSlot.SlotName',
   'Characters.Name', 'Characters.BaseClass',
   // Druid shapeshift: pose and form names are matched by the engine; translated -> T-pose, bear form crashes (17.09.2026)
   'ShapeShiftTransformData.Pose', 'ShapeShiftForms.Name',

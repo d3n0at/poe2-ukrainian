@@ -104,6 +104,7 @@ async function main() {
   }
 
   for (const t of schema.tables) {
+    if (t.name === 'MapConnections') continue; // PoE2 1.0: таблиця без тексту, старий розбір на ній зависав
     if (!(t.validFor & ValidFor.PoE2) || seen.has(t.name)) continue;
     if (!t.columns.some((c) => c.type === 'string')) continue;
     seen.add(t.name);
