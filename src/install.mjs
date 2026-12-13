@@ -187,6 +187,10 @@ function getConfigPath(gamePath) {
 // Main Installation
 // -----------------------------------------
 say('== Український переклад Path of Exile 2 ==', 'Cyan');
+// версія українізатора й збірка гри, під яку його зроблено — у лог (issue #3: з логу не було видно, яку версію ставили)
+let ver = {};
+try { ver = JSON.parse(fs.readFileSync(path.join(root, 'translations', 'version.json'), 'utf8')); } catch {}
+say(`Українізатор ${ver.release ?? '?'} (${ver.date ?? '?'}), зроблено під гру ${ver.game_version ?? '?'}, Steam build ${ver.game_steam_build ?? '?'}`, 'Gray');
 
 say('Крок 1/7: Пошук гри...');
 const game = findPoe2();
@@ -194,6 +198,17 @@ if (!game) {
     fail("Не знайшов Path of Exile 2. Задайте шлях: set POE2_DIR=D:\\...\\Path of Exile 2 та запустіть INSTALL.bat знову.");
 }
 say(`  Знайдено: ${game}`);
+// збірка встановленої гри — з appmanifest Steam (steamapps\\appmanifest_2694490.acf поруч із common)
+try {
+    const acf = fs.readFileSync(path.join(game, '..', '..', 'appmanifest_2694490.acf'), 'utf8');
+    const bid = (acf.match(/"buildid"\s+"(\d+)"/) || [])[1];
+    if (bid) {
+        say(`  Гра: Steam build ${bid}`);
+        if (ver.game_steam_build && String(ver.game_steam_build) !== bid) {
+            say(`  Увага: українізатор зроблено під build ${ver.game_steam_build}, а гра — build ${bid}. Якщо гру оновили, візьміть найновішу версію перекладу.`, 'Red');
+        }
+    }
+} catch { log('  (збірку гри не прочитав: нема appmanifest)'); }
 
 try {
     const tasklist = execSync('tasklist /FI "IMAGENAME eq PathOfExile*" /NH', { stdio: 'pipe' }).toString();
