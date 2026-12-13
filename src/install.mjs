@@ -254,6 +254,26 @@ if (!hasFiles(staging)) {
     }
 }
 
+// Субтитри роликів-переходів лежать поза бандлами (Art/Videos/*_EN.srt): текст наш, таймінг з файлу гри.
+// Кількість реплік не збіглась (гру оновили) — файл не чіпаємо, ролик лишиться англійською.
+try {
+    const vids = JSON.parse(fs.readFileSync(path.join(root, 'translations', 'videos_uk.json'), 'utf8'));
+    let ok = 0, total = 0;
+    for (const [name, lines] of Object.entries(vids)) {
+        total++;
+        const file = path.join(game, 'Art', 'Videos', `${name}_EN.srt`);
+        if (!fs.existsSync(file)) continue;
+        const cues = fs.readFileSync(file, 'utf8').replace(/^﻿/, '').replace(/\r/g, '').trim().split(/\n\s*\n/);
+        if (cues.length !== lines.length) { log(`  srt ${name}: реплік ${cues.length}, у перекладі ${lines.length} — пропущено`); continue; }
+        const out = cues.map((c, i) => { const l = c.split('\n'); return [l[0], l[1], ...lines[i]].join('\r\n'); });
+        fs.writeFileSync(file, '﻿' + out.join('\r\n\r\n') + '\r\n', 'utf8');
+        ok++;
+    }
+    say(`  Субтитри роликів: ${ok} з ${total}.`);
+} catch (e) {
+    say(`  Субтитри роликів пропущено: ${e.message}`, 'Cyan');
+}
+
 say('Крок 7/7: Налаштування мови...');
 const configPath = getConfigPath(game);
 if (fs.existsSync(configPath)) {
