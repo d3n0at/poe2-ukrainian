@@ -125,8 +125,51 @@ export function looksLikeIdentifier(s) {
   return IDENTIFIER_RE.test(s);
 }
 
+// Колонки без назви в схемі (`_c<номер>`, див. datWriter): перекладаємо ЛИШЕ ті, які перекладає офіційна
+// німецька/російська локалізація (unnamed_scan, 13.12.2026). Решта безіменних — можливі ключі рушія, не чіпаємо.
+// EndgamePlayerHideoutRewards._c4 («20x Glassblower's Bauble» → «20x Бульбашка склодува») перекладалась і до 13.12 — лишаємо як було.
+// Перевіряти після кожного оновлення гри: release/unnamed_columns_scan.mjs.
+export const UNNAMED_OK = new Set([
+  'Achievements._c18',
+  'EndgamePlayerHideoutRewards._c4',
+  'Acts._c17',
+  'ClientStrings._c6',
+  'ConquerorsCommanders._c1',
+  'ConquerorsCommanders._c2',
+  'ConquerorsCommanders._c9',
+  'ConquerorsCurrencyTypes._c9',
+  'ConquerorsFactions._c4',
+  'ConquerorsFactions._c6',
+  'ConquerorsNotifications._c3',
+  'ConquerorsNotifications._c4',
+  'ConquerorsTownResources._c6',
+  'CosmeticsPanelTab._c2',
+  'EndgameMaps._c25',
+  'GamepadButton._c1',
+  'GamepadButton._c3',
+  'GamepadButton._c4',
+  'GamepadButton._c5',
+  'KeywordPopups._c4',
+  'MapPins._c15',
+  'MicrotransactionSlotAdditionalDefaultOptions._c2',
+  'MobileSkillGemLayout._c6',
+  'MobileSkillGemLayout._c7',
+  'MtxTypes._c22',
+  'MtxTypes._c24',
+  'MtxTypes._c25',
+  'MtxTypes._c6',
+  'NPCs._c19',
+  'Notifications._c4',
+  'PassiveSkillQuestStaticRewards._c2',
+  'PassiveSkillQuestStaticRewards._c4',
+  'Races._c2',
+  'SkillGemsForUniqueStat._c3',
+  'WorldPopupIconTypes._c8',
+]);
+
 export function shouldTranslate(column, value, table) {
   if (!value) return false;
+  if (/^_c\d+$/.test(column ?? '') && !(table && UNNAMED_OK.has(`${table}.${column}`))) return false;
   if (value.startsWith('[DNT]')) return false;
   if (table && SKIP_TABLES.has(table)) return false;
   if (table && SKIP_TABLE_COLUMNS.has(`${table}.${column}`)) return false;

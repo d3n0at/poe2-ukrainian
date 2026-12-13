@@ -10,8 +10,12 @@ import { importHeaders } from './schema.mjs';
 const TERMINATOR = Buffer.from([0, 0, 0, 0]); // 4 zero bytes (matches reader)
 
 // Returns the scalar (non-array, non-interval) string columns of a table.
+// Колонки без назви в схемі (name '') отримують стале ім'я `_c<номер колонки>`: раніше всі вони мали
+// однакове ім'я '' і в readScalarStrings перетирали одна одну (13.12.2026, назви досягнень, «Act I» тощо).
 function scalarStringHeaders(headers) {
-  return headers.filter((h) => h.type.string && !h.type.array && !h.type.interval);
+  return headers
+    .map((h, i) => (h.name ? h : { ...h, name: `_c${i}` }))
+    .filter((h) => h.type.string && !h.type.array && !h.type.interval);
 }
 
 /**
