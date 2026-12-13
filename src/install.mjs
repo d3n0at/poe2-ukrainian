@@ -231,7 +231,7 @@ const dllOut = path.join(bin, 'oo2core.dll');
 if (!fs.existsSync(dllOut)) {
     const found = findOodle(game);
     if (!found) {
-        fail(`Не знайшов oo2core_9_win64.dll. Скопіюйте його сюди:\n  ${root}\nі запустіть INSTALL.bat знову.`);
+        fail(`Не знайшов oo2core_9_win64.dll. Найпростіше — встановити переклад через LBK Launcher (там усе вкладено).\nАбо скопіюйте oo2core_9_win64.dll (є в теці Binaries\\Win64 ігор на Unreal Engine 4/5) сюди:\n  ${root}\nі запустіть INSTALL.bat знову.`);
     }
     say(`  Знайдено: ${found}`);
     fs.copyFileSync(found, dllOut);
