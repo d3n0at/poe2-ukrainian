@@ -2,7 +2,7 @@
 // Працює на Windows та SteamOS/Linux (через Proton/Wine).
 import fs from 'fs';
 import path from 'path';
-import { execSync, spawnSync } from 'child_process';
+import { execSync, spawnSync, spawn } from 'child_process';
 import os from 'os';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -14,6 +14,24 @@ const LOG = path.join(root, 'install.log');
 try { fs.writeFileSync(LOG, `== ${new Date().toISOString()} ==\n`); } catch {}
 function log(text) {
     try { fs.appendFileSync(LOG, text + '\n'); } catch {}
+}
+
+// Запуск з виводом у консоль наживо І хвостом у install.log (13.12.2026, issue #3: у лозі не було причини падіння ApplyPolish).
+function runLogged(cmd, args) {
+    return new Promise((resolve) => {
+        const tail = [];
+        const keep = (buf, err) => {
+            (err ? process.stderr : process.stdout).write(buf);
+            for (const l of buf.toString('utf8').split(/\r?\n/)) if (l.trim()) { tail.push((err ? '! ' : '  ') + l); if (tail.length > 60) tail.shift(); }
+        };
+        let p;
+        try { p = spawn(cmd, args, { stdio: ['inherit', 'pipe', 'pipe'] }); }
+        catch (e) { log('  ! не вдалося запустити: ' + e.message); return resolve(1); }
+        p.stdout.on('data', (b) => keep(b, false));
+        p.stderr.on('data', (b) => keep(b, true));
+        p.on('error', (e) => { tail.push('! ' + e.message); });
+        p.on('close', (code) => { log('  --- вивід (останні рядки) ---'); tail.forEach(log); log(`  --- код виходу: ${code} ---`); resolve(code ?? 1); });
+    });
 }
 
 function say(text, color = '0') {
@@ -221,8 +239,8 @@ process.env.POE2_DIR = game;
 const applyMjs = path.join(root, 'src', 'apply.mjs');
 const nodeExe = path.join(root, 'node', 'node.exe');
 const execNode = fs.existsSync(nodeExe) ? nodeExe : process.execPath;
-const resApply = spawnSync(execNode, [applyMjs], { stdio: 'inherit' });
-if (resApply.status !== 0) {
+const resApply = await runLogged(execNode, [applyMjs]);
+if (resApply !== 0) {
     fail('Не вдалося підготувати файли перекладу (див. повідомлення вище).');
 }
 
@@ -245,11 +263,11 @@ function hasFiles(dir) {
 if (!hasFiles(staging)) {
     say('  Усі файли вже перекладені (немає нових змін для запису).');
 } else {
-    const resInject = spawnSync(injectExe, [
+    const resInject = await runLogged(injectExe, [
         path.join(game, 'Bundles2', '_.index.bin'),
         staging
-    ], { stdio: 'inherit' });
-    if (resInject.status !== 0) {
+    ]);
+    if (resInject !== 0) {
         fail('Запис у гру не вдався. Відкотити можна через Steam: Перевірити цілісність файлів гри.');
     }
 }
