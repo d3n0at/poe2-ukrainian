@@ -238,6 +238,15 @@ if (!fs.existsSync(dllOut)) {
 } else {
     say('  Знайдено локальний oo2core.dll');
 }
+// яка саме бібліотека Oodle (issue #3: «локальний oo2core» міг лишитись з іншої гри чи старого встановлення)
+try {
+    const buf = fs.readFileSync(dllOut);
+    const sha = (await import('crypto')).createHash('sha256').update(buf).digest('hex').toUpperCase();
+    log(`  oo2core: ${dllOut}, ${buf.length} байт, SHA-256 ${sha}`);
+    if (sha !== '6F5D41A7892EA6B2DB420F2458DAD2F84A63901C9A93CE9497337B16C195F457') {
+        say('  Увага: oo2core.dll інший, ніж той, з яким ми перевіряли (Oodle 2.9, 637 952 байти). Якщо запис у гру не вдасться — візьміть версію з LBK Launcher.', 'Gray');
+    }
+} catch {}
 
 say('Крок 4/7: Перевірка залежностей...');
 if (!fs.existsSync(path.join(root, 'node_modules', 'pathofexile-dat'))) {
