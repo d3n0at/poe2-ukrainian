@@ -169,8 +169,22 @@ function isWine() {
     }
 }
 
+// Справжня тека «Документи»: її часто перенесено в OneDrive (C:\\Users\\…\\OneDrive\\Документи) — 13.12.2026, у Дена так і було.
+function documentsDirs() {
+    const out = [];
+    try {
+        const r = execSync('powershell -NoProfile -Command "[Console]::OutputEncoding=[Text.Encoding]::UTF8; [Environment]::GetFolderPath(\'MyDocuments\')"',
+            { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000 }).trim();
+        if (r) out.push(r);
+    } catch {}
+    const h = os.homedir();
+    for (const d of ['Documents', path.join('OneDrive', 'Documents'), path.join('OneDrive', 'Документи'), path.join('OneDrive', 'Dokumenty')]) out.push(path.join(h, d));
+    return [...new Set(out)];
+}
+
 function getConfigPath(gamePath) {
-    let p = path.join(os.homedir(), 'Documents', 'My Games', 'Path of Exile 2', 'poe2_production_Config.ini');
+    const cands = documentsDirs().map((d) => path.join(d, 'My Games', 'Path of Exile 2', 'poe2_production_Config.ini'));
+    let p = cands.find((c) => fs.existsSync(c)) ?? cands[0];
     if (isWine()) {
         // Proton path: <steam_library>/steamapps/compatdata/2694490/pfx/drive_c/users/steamuser/Documents/My Games/Path of Exile 2/poe2_production_Config.ini
         // gamePath is typically <steam_library>/steamapps/common/Path of Exile 2
