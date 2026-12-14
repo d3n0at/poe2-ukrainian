@@ -167,8 +167,17 @@ export const UNNAMED_OK = new Set([
   'WorldPopupIconTypes._c8',
 ]);
 
+// Справжній текст, який хибно ловлять looksLikeReference ("Audio/Visual") чи looksLikeScript ("x(Marker){1}").
+// Знайдено 13.12.2026 (scratch/false_skip.mjs: відкинуті речення, які перекладає офіційна RU/DE).
+export const FORCE_TEXT = new Set([
+  "Enable Audio/Visual feedback that plays if your character's health drops too low.",
+  'Use {0}x(CurrencyIconMarkerDontTranslate){1} to purchase {2}?',
+  'Use {0}x(CurrencyIconMarkerDontTranslate){1} in (RedDontTranslate){{stash}} to purchase {2}?',
+]);
+
 export function shouldTranslate(column, value, table) {
   if (!value) return false;
+  if (FORCE_TEXT.has(value)) return true;
   if (/^_c\d+$/.test(column ?? '') && !(table && UNNAMED_OK.has(`${table}.${column}`))) return false;
   if (value.startsWith('[DNT]')) return false;
   if (table && SKIP_TABLES.has(table)) return false;

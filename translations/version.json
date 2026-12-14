@@ -1,10 +1,10 @@
 {
-  "version": 23,
-  "date": "2026-12-13",
-  "strings": 133926,
+  "version": 24,
+  "date": "2026-12-14",
+  "strings": 133929,
   "game_steam_build": 27353744,
   "game_updated": "2026-12-13",
   "league": "Conquerors of Wraeclast",
-  "release": "v2.0.3",
+  "release": "v2.0.4",
   "game_version": "1.0.0"
 }
