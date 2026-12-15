@@ -6,6 +6,7 @@
 // byte-for-byte identical — minimal blast radius, no global reserialization.
 import { readDatFile, readColumn, getHeaderLength } from './poedat.mjs';
 import { importHeaders } from './schema.mjs';
+import { ARRAY_OK } from './translatable.mjs';
 
 const TERMINATOR = Buffer.from([0, 0, 0, 0]); // 4 zero bytes (matches reader)
 
@@ -16,6 +17,13 @@ function scalarStringHeaders(headers) {
   return headers
     .map((h, i) => (h.name ? h : { ...h, name: `_c${i}` }))
     .filter((h) => h.type.string && !h.type.array && !h.type.interval);
+}
+
+// Колонки-масиви рядків з білого списку ARRAY_OK (translatable.mjs, 15.12.2026: кімнати Сехемів).
+function arrayStringHeaders(headers, tableName) {
+  return headers
+    .map((h, i) => (h.name ? h : { ...h, name: `_c${i}` }))
+    .filter((h) => h.type.string && h.type.array && !h.type.interval && ARRAY_OK.has(`${tableName}.${h.name}`));
 }
 
 /**
@@ -48,7 +56,7 @@ export function patchTable(origBytes, tableName, schema, validFor, translate) {
   if (schemaRowLength !== rowLength) return null;
 
   const strHeaders = scalarStringHeaders(headers);
-  if (!strHeaders.length) return { bytes: Buffer.from(origBytes), stats: { rows: rowCount, columns: 0, changed: 0 } };
+  if (!strHeaders.length && !arrayStringHeaders(headers, tableName).length) return { bytes: Buffer.from(origBytes), stats: { rows: rowCount, columns: 0, changed: 0 } };
 
   // Pre-read each string column's values (uses the reference reader => correct).
   const columnValues = strHeaders.map((h) => readColumn(h, datFile));
@@ -77,6 +85,39 @@ export function patchTable(origBytes, tableName, schema, validFor, translate) {
     }
   }
 
+  // Масиви: нові рядки дописуються в кінець, потім новий масив 8-байтових посилань (незмінені елементи — старі
+  // посилання), а в рядку таблиці міняється лише посилання на масив (кількість та сама). Решта байтів — без змін.
+  const arrHeaders = arrayStringHeaders(headers, tableName);
+  for (const header of arrHeaders) {
+    const values = readColumn(header, datFile);
+    const { memsize } = datFile;
+    for (let row = 0; row < rowCount; ++row) {
+      const arr = values[row];
+      if (!arr || !arr.length) continue;
+      const fieldPos = row * rowLength + header.offset;
+      const oldArrOff = datFile.readerFixed.getUint32(fieldPos + memsize, true);
+      const ptrs = arr.map((_, i) => datFile.readerVariable.getUint32(oldArrOff + i * memsize, true));
+      let any = false;
+      for (let i = 0; i < arr.length; ++i) {
+        const out = translate(arr[i], { table: tableName, column: header.name, row, index: i });
+        if (out == null || out === arr[i]) continue;
+        const strBuf = Buffer.concat([Buffer.from(out, 'utf16le'), TERMINATOR]);
+        ptrs[i] = varLen;
+        varChunks.push(strBuf);
+        varLen += strBuf.length;
+        changed++;
+        any = true;
+      }
+      if (!any) continue;
+      const arrBuf = Buffer.alloc(arr.length * memsize);
+      ptrs.forEach((p, i) => arrBuf.writeBigUInt64LE(BigInt(p), i * memsize));
+      const newArrOff = varLen;
+      varChunks.push(arrBuf);
+      varLen += arrBuf.length;
+      newFixed.writeBigUInt64LE(BigInt(newArrOff), fieldPos + memsize);
+    }
+  }
+
   const head = Buffer.alloc(4);
   head.writeUInt32LE(rowCount, 0);
   const bytes = Buffer.concat([head, newFixed, ...varChunks]);
@@ -94,5 +135,6 @@ export function readScalarStrings(bytes, tableName, schema, validFor) {
   const headers = importHeaders(tableName, datFile, schema, validFor);
   const out = {};
   for (const h of scalarStringHeaders(headers)) out[h.name] = readColumn(h, datFile);
+  for (const h of arrayStringHeaders(headers, tableName)) out[h.name] = readColumn(h, datFile).flat();
   return out;
 }

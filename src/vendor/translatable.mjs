@@ -17,7 +17,7 @@ const SKIP_TABLE_COLUMNS = new Set([
   // PoE2 1.0 (11.12.2026): key_columns_scan — ключ анімації монстра
   'MonsterVarieties.Stance', 'Achievements.', 'PassiveSkills.',  // безіменні колонки 1.0 (ID, службові підказки)
   // PoE2 1.0 (11.12.2026, Antigravity): службові/биті колонки
-  'Ascendancy.CoordinateRect', 'Ascendancy.RGBFlavourTextColour', 'Colours.Item', 'Colours.RgbCode', 'GroundEffects.EndEffect', 'MonsterAggroAudio.Audio', 'Music.Name', 'MysteryBoxes.BoxId', 'MysteryBoxes.BundleId', 'MysteryBoxes.Gradient', 'MysteryBoxes.Logo', 'PassiveSkills.AtlasNodeGroup', 'ShopItemRecommendation.Mtx', 'SingleGroundLaser.', 'TryTheNewLeagueVersions.Logo', 'MicrotransactionSlot.SlotName',
+  'Ascendancy.CoordinateRect', 'Ascendancy.RGBFlavourTextColour', 'Colours.Item', 'Colours.RgbCode', 'GroundEffects.EndEffect', 'MonsterAggroAudio.Audio', 'MysteryBoxes.BoxId', 'MysteryBoxes.BundleId', 'MysteryBoxes.Logo', 'PassiveSkills.AtlasNodeGroup', 'ShopItemRecommendation.Mtx', 'SingleGroundLaser.', 'TryTheNewLeagueVersions.Logo', 
   'Characters.Name', 'Characters.BaseClass',
   // Druid shapeshift: pose and form names are matched by the engine; translated -> T-pose, bear form crashes (17.09.2026)
   'ShapeShiftTransformData.Pose', 'ShapeShiftForms.Name',
@@ -33,7 +33,7 @@ const SKIP_TABLE_COLUMNS = new Set([
   'HarvestCraftOptions.Parameters', 'HeistNPCs.Name', 'HideoutRarity.Text', 'ItemNoteCode.Code',
   'ItemVisualHeldBodyModel.WitchBone', 'LeagueInfo.PanelId', 'MapCompletionAchievements.', 'MeleeTrails.EPKFile1',
   'MicrotransactionRarityDisplay.Rarity', 'MiniQuestStates.', 'ModType.Name', 'MouseCursorSizeSettings.Size',
-  'Music.BankFile', 'NPCPortraits.Name', 'NPCTalkMobileGroup.Text', 'PassiveKeystoneList.DisplayText',
+  'Music.BankFile', 'NPCPortraits.Name', 'NPCTalkMobileGroup.Text', 
   'PassiveTreeExpansionJewelSizes.Name', 'StashType.Id2', 'StatDescriptionFunctions.TranslationId',
   'TalkingPetAudioEvents.Event', 'TryTheNewLeagueVersions.League', 'UniqueMagesLegacy.Name',
 ]);
@@ -176,10 +176,26 @@ export const FORCE_TEXT = new Set([
   'Use {0}x(CurrencyIconMarkerDontTranslate){1} in (RedDontTranslate){{stash}} to purchase {2}?',
 ]);
 
+// 15.12.2026 (raw_lang_diff.mjs + звірка Antigravity): текст, який офіційна DE перекладає, а наші фільтри відкидали.
+// Прив'язано до таблиці: те саме значення («trade», «day») в іншій таблиці може бути ключем рушія.
+export const FORCE_TABLE_TEXT = {
+  ClientStrings: new Set(['trade', 'global', 'day', 'days', 'hour', 'hours', 'minute', 'minutes', 'kills', 'now', 'unique', 'blighted',
+    'mods', 'friends', 'Eldritch/Maven', 'Dodge/Sprint', 'Filter/Search', 'Cancel/Exit',
+    'Please note: this title is currently in Game preview. Some features may not work correctly and the game may crash from time to time. Please report any bugs to https://www.pathofexile2.com/xboxgamepreviewbugs\nThank you for your understanding and patience. Enjoy the Path Of Exile 2 Game preview!']),
+  KeywordPopups: new Set(['Str/Dex', 'Dex/Int', 'Str/Dex/Int']),
+  AdvancedCraftingBenchCustomTags: new Set(['[StrDex|Str/Dex]', '[StrInt|Str/Int]', '[DexInt|Dex/Int]', '[StrDexInt|Str/Dex/Int]']),
+};
+// Колонки «Id», які в цих таблицях є текстом для екрана (DE перекладає): назви поглинених душ, підписи клавіш.
+export const ID_TEXT_OK = new Set(['UniqueSoulEntrapment.Id', 'BindableVirtualKeys.Id']);
+// Колонки-масиви рядків, які перекладаємо (datWriter пише їх лише з цього списку): кімнати Випробування Сехемів.
+export const ARRAY_OK = new Set(['SanctumRoomTypes._c9']);
+
 export function shouldTranslate(column, value, table) {
   if (!value) return false;
+  if (table && FORCE_TABLE_TEXT[table]?.has(value)) return true;
+  if (table && ID_TEXT_OK.has(`${table}.${column}`) && !value.startsWith('[DNT')) return true;
   if (FORCE_TEXT.has(value)) return true;
-  if (/^_c\d+$/.test(column ?? '') && !(table && UNNAMED_OK.has(`${table}.${column}`))) return false;
+  if (/^_c\d+$/.test(column ?? '') && !(table && (UNNAMED_OK.has(`${table}.${column}`) || ARRAY_OK.has(`${table}.${column}`)))) return false;
   if (value.startsWith('[DNT]')) return false;
   if (table && SKIP_TABLES.has(table)) return false;
   if (table && SKIP_TABLE_COLUMNS.has(`${table}.${column}`)) return false;
