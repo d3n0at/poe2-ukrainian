@@ -143,6 +143,7 @@ export const UNNAMED_OK = new Set([
   'ConquerorsNotifications._c3',
   'ConquerorsNotifications._c4',
   'ConquerorsTownResources._c6',
+  'ConquerorsTroopResistances._c2',
   'CosmeticsPanelTab._c2',
   'EndgameMaps._c25',
   'GamepadButton._c1',
