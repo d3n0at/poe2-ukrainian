@@ -9,6 +9,8 @@ import { patchCsd, collectCsdStrings } from './vendor/csd.mjs';
 import { makeLoader, listDirFiles } from './vendor/loader.mjs';
 
 const STEAM = process.env.POE2_DIR;
+// 17.12.2026: POE2_DATCL=1 — ще й .datcl64 (рядки UTF-32, їх читає macOS-клієнт). Для Windows/Proton не потрібно.
+const DATCL = process.env.POE2_DATCL === '1';
 if (!STEAM) {
     console.error("POE2_DIR environment variable is not set. Use install.ps1 to run this script.");
     process.exit(1);
@@ -88,7 +90,10 @@ async function main() {
     await fs.writeFile(stagingPath, result.bytes);
 
     try {
-        if (!isCsd) {
+        if (isCsd === 'datcl') {
+            // UTF-32: наш читач рядків не вміє; перевірка — розмір і рядок-лічильник (повна звірка — test_datcl.mjs)
+            if (result.bytes.readUInt32LE(0) !== buf.readUInt32LE(0)) throw new Error('rowCount changed');
+        } else if (!isCsd) {
             readScalarStrings(result.bytes, path.parse(filePath).name, schema, ValidFor.PoE2);
         } else {
             [...collectCsdStrings(result.bytes)];
@@ -109,15 +114,29 @@ async function main() {
     if (!t.columns.some((c) => c.type === 'string')) continue;
     seen.add(t.name);
 
-    await processFile(`${POE2_LANG_PATH.English}/${t.name}.datc64`, false, (buf) => {
+    const tr = (src, ctx) => shouldTranslate(ctx.column, src, ctx.table) ? (cache[src] ?? null) : null;
+    const c64 = `${POE2_LANG_PATH.English}/${t.name}.datc64`;
+    await processFile(c64, false, (buf) => {
         try {
-            return patchTable(buf, t.name, schema, ValidFor.PoE2, (src, ctx) => {
-                return shouldTranslate(ctx.column, src, ctx.table) ? (cache[src] ?? null) : null;
-            });
+            return patchTable(buf, t.name, schema, ValidFor.PoE2, tr);
         } catch (e) {
             return null;
         }
     });
+    // macOS читає .datcl64 (UTF-32); значення беремо з оригінального .datc64 (out/pristine після processFile вище)
+    if (DATCL) {
+        let orig64;
+        try { orig64 = await fs.readFile(path.join(PRISTINE_DIR, c64)); } catch { orig64 = null; }
+        if (orig64) {
+            await processFile(c64.replace(/\.datc64$/, '.datcl64'), 'datcl', (buf) => {
+                try {
+                    return patchTable(buf, t.name, schema, ValidFor.PoE2, tr, { valuesFrom: orig64, enc: 'utf32le' });
+                } catch (e) {
+                    return null;
+                }
+            });
+        }
+    }
   }
 
   // Recursive: per-skill descriptions live in Data/StatDescriptions/specific_skill_stat_descriptions/<skill>/

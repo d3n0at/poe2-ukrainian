@@ -38,10 +38,23 @@ function arrayStringHeaders(headers, tableName) {
  */
 const TAIL_SLACK = { MapPins: new Set(['Name', 'FlavourText']) };
 
-export function patchTable(origBytes, tableName, schema, validFor, translate) {
+// opts (17.12.2026, macOS): Мак-клієнт читає .datcl64 — ті самі таблиці й розмітка рядків, але рядки UTF-32LE
+// (wchar_t 4 байти). Тоді origBytes = .datcl64, opts.valuesFrom = оригінальний .datc64-близнюк (звідти читаємо значення
+// й схему: наш читач знає лише UTF-16), opts.enc = 'utf32le'. Термінатор той самий — 4 нульові байти.
+const encode = (s, enc) => {
+  if (enc !== 'utf32le') return Buffer.from(s, 'utf16le');
+  const cps = [...s];
+  const b = Buffer.alloc(cps.length * 4);
+  cps.forEach((ch, i) => b.writeUInt32LE(ch.codePointAt(0), i * 4));
+  return b;
+};
+
+export function patchTable(origBytes, tableName, schema, validFor, translate, opts = {}) {
+  const enc = opts.enc ?? 'utf16le';
+  const src16 = opts.valuesFrom ?? origBytes; // звідки читати значення (UTF-16)
   let headers;
   try {
-    headers = importHeaders(tableName, datFileOf(origBytes), schema, validFor);
+    headers = importHeaders(tableName, datFileOf(src16), schema, validFor);
   } catch {
     return null; // unknown column type => incomplete schema => skip for safety
   }
@@ -49,6 +62,8 @@ export function patchTable(origBytes, tableName, schema, validFor, translate) {
 
   const datFile = datFileOf(origBytes);
   const { rowCount, rowLength } = datFile;
+  const valFile = opts.valuesFrom ? datFileOf(src16) : datFile;
+  if (valFile.rowCount !== rowCount || valFile.rowLength !== rowLength) return null; // близнюки мають збігатися
 
   // Safety: the schema must describe the row's full width. If the community
   // schema is incomplete/outdated the cumulative offsets would be wrong, so we
@@ -68,7 +83,7 @@ export function patchTable(origBytes, tableName, schema, validFor, translate) {
   if (!strHeaders.length && !arrayStringHeaders(headers, tableName).length) return { bytes: Buffer.from(origBytes), stats: { rows: rowCount, columns: 0, changed: 0 } };
 
   // Pre-read each string column's values (uses the reference reader => correct).
-  const columnValues = strHeaders.map((h) => readColumn(h, datFile));
+  const columnValues = strHeaders.map((h) => readColumn(h, valFile));
 
   const newFixed = Buffer.from(datFile.dataFixed); // mutable copy
   const varChunks = [Buffer.from(datFile.dataVariable)]; // [0] keeps the 0xBB magic
@@ -83,7 +98,7 @@ export function patchTable(origBytes, tableName, schema, validFor, translate) {
       const out = translate(src, { table: tableName, column: header.name, row });
       if (out == null || out === src) continue;
 
-      const strBuf = Buffer.concat([Buffer.from(out, 'utf16le'), TERMINATOR]);
+      const strBuf = Buffer.concat([encode(out, enc), TERMINATOR]);
       const newOffset = varLen;
       varChunks.push(strBuf);
       varLen += strBuf.length;
@@ -98,7 +113,7 @@ export function patchTable(origBytes, tableName, schema, validFor, translate) {
   // посилання), а в рядку таблиці міняється лише посилання на масив (кількість та сама). Решта байтів — без змін.
   const arrHeaders = onlyCols ? [] : arrayStringHeaders(headers, tableName);
   for (const header of arrHeaders) {
-    const values = readColumn(header, datFile);
+    const values = readColumn(header, valFile);
     const { memsize } = datFile;
     for (let row = 0; row < rowCount; ++row) {
       const arr = values[row];
@@ -110,7 +125,7 @@ export function patchTable(origBytes, tableName, schema, validFor, translate) {
       for (let i = 0; i < arr.length; ++i) {
         const out = translate(arr[i], { table: tableName, column: header.name, row, index: i });
         if (out == null || out === arr[i]) continue;
-        const strBuf = Buffer.concat([Buffer.from(out, 'utf16le'), TERMINATOR]);
+        const strBuf = Buffer.concat([encode(out, enc), TERMINATOR]);
         ptrs[i] = varLen;
         varChunks.push(strBuf);
         varLen += strBuf.length;
