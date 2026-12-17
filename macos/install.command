@@ -4,10 +4,14 @@
 # видалення: uninstall.command. Працює лише з тією версією гри, під яку зібрано архів (manifest.txt).
 cd "$(dirname "$0")" || exit 1
 HERE="$(pwd)"
+# LBK Launcher запускає цей файл і для видалення: install.command /uninstall /SILENT /silent
+case "$1" in [/-][Uu][Nn][Ii][Nn][Ss][Tt][Aa][Ll][Ll]) exec /bin/bash "$HERE/uninstall.command" "$@";; esac
+# пауза лише у вікні Терміналу (подвійний клік); з LBK — без неї
+pause() { [ -t 1 ] && { echo; read -r -p "Натисніть Enter, щоб закрити..." _ 2>/dev/null </dev/tty; }; return 0; }
 LOG="$HERE/install.log"
 : > "$LOG"
 say() { echo "$*"; echo "$*" >> "$LOG"; }
-fail() { say ""; say "ПОМИЛКА: $*"; say "Журнал: $LOG"; echo; read -r -p "Натисніть Enter, щоб закрити..." _ 2>/dev/null </dev/tty; exit 1; }
+fail() { say ""; say "ПОМИЛКА: $*"; say "Журнал: $LOG"; pause; exit 1; }
 val() { grep "^$1=" "$HERE/manifest.txt" | head -1 | cut -d= -f2-; }
 sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
 
@@ -34,8 +38,10 @@ for c in "${cands[@]}"; do
 done
 [ ${#found[@]} -eq 0 ] && fail "Не знайшов Path of Exile 2. Задайте шлях: POE2_DIR=\"/шлях/до/Path of Exile 2\" bash install.command"
 if [ -n "$POE2_DIR" ] && [ -f "$POE2_DIR/Bundles2/_.index.bin" ]; then GAME="$POE2_DIR"
+elif [ -f "$(dirname "$HERE")/Bundles2/_.index.bin" ]; then GAME="$(dirname "$HERE")"  # розпаковано в теку гри (LBK)
 elif [ ${#found[@]} -gt 1 ]; then
   say "Знайшов кілька копій гри:"; i=1; for f in "${found[@]}"; do say "  $i) $f"; i=$((i+1)); done
+  [ -t 1 ] || fail "Кілька копій гри: розпакуйте архів у теку потрібної гри або задайте POE2_DIR."
   read -r -p "Номер копії: " n </dev/tty
   GAME="${found[$((n-1))]}"; [ -n "$GAME" ] || fail "Не обрано копію."
 else GAME="${found[0]}"; fi
@@ -84,6 +90,6 @@ if [ -f "$CFG" ] && grep -Eq '^language=' "$CFG" && ! grep -Eq '^language=en[[:s
 fi
 
 say ""; say "Готово! Запустіть гру (мова — English)."
-say "Видалити переклад: uninstall.command. Після оновлення гри візьміть нову версію перекладу."
-echo; read -r -p "Натисніть Enter, щоб закрити..." _ 2>/dev/null </dev/tty
+say "Видалити переклад: uninstall.command (або «Видалити» в LBK Launcher). Після оновлення гри візьміть нову версію перекладу."
+pause
 exit 0

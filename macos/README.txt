@@ -1,6 +1,8 @@
 Український переклад Path of Exile 2 для macOS (Steam)
 
-Встановлення:
+Найпростіше: LBK Launcher для macOS (https://lbklauncher.com) ставить і видаляє переклад сам.
+
+Встановлення вручну:
 1. Закрийте гру.
 2. Розпакуйте архів у будь-яку теку.
 3. Відкрийте теку poe2-ukrainian-macos і двічі клацніть install.command.
