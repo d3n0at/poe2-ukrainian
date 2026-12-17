@@ -48,7 +48,7 @@
 
 ## Встановлення
 
-**Потрібно:** Windows або SteamOS / Linux (Proton) і Path of Exile 2 у Steam або Epic Games. Усе інше вже є в архіві релізу — встановлювати нічого не треба.
+**Потрібно:** Windows, macOS або SteamOS / Linux (Proton) і Path of Exile 2 у Steam або Epic Games. Усе інше вже є в архіві релізу — встановлювати нічого не треба.
 
 **Кроки:**
 1. Завантажте архів `PoE2-Ukrainian-*.zip` з [Releases](https://github.com/d3n0at/poe2-ukrainian/releases) і розпакуйте в будь-яку теку.
@@ -58,6 +58,9 @@
 
 **Якщо інсталятор не знайшов `oo2core_9_win64.dll`:** це бібліотека стиснення Oodle. Ми не можемо її поширювати (пропрієтарна). Вона є в теці `…\Binaries\Win64\` будь-якої вашої гри на Unreal Engine 4/5 — покладіть її поруч із `INSTALL.bat` і запустіть його знову. Найпростіше встановити переклад через LBK Launcher: там усе потрібне вже є.
 **Якщо щось пішло не так:** інсталятор пише, що саме не так, українською (немає Node.js, немає oo2core, гра запущена, не знайдено гру). Якщо гра стоїть не в бібліотеці Steam чи Epic Games, або у вас обидві копії, задайте шлях: у командному рядку `set POE2_DIR=D:\Games\Path of Exile 2` і запустіть `INSTALL.bat` з того ж вікна.
+
+### macOS (Steam)
+Окремий архів `PoE2-Ukrainian-macOS-*.zip` з [Releases](https://github.com/d3n0at/poe2-ukrainian/releases): розпакуйте, двічі клацніть `install.command` (якщо macOS не відкриває файл з інтернету: правою кнопкою → «Відкрити»), при закритій грі. Видалення: `uninstall.command`. Архів зроблено під конкретну версію гри: після оновлення PoE 2 потрібна нова версія перекладу. Деталі в `README.txt` усередині архіву.
 
 ### SteamOS / Steam Deck / Linux
 Найпростіше — через LBK Launcher: він сам розпакує архів у теку гри й запустить `INSTALL.bat` через Proton. Вручну: розпакуйте архів LBK-версії в теку гри (`steamapps/common/Path of Exile 2`) і запустіть `poe2-ukrainian/INSTALL.bat` через Proton (гра закрита). Перевірено на Proton Experimental. Під Proton вивід інсталятора пишеться у файл `poe2-ukrainian/install.log` — надішліть його, якщо щось не так.
