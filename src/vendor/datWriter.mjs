@@ -36,6 +36,8 @@ function arrayStringHeaders(headers, tableName) {
  * @param translate  (sourceStr, ctx) => translatedStr | null   (null/eq => leave as-is)
  * @returns { bytes, stats } or null if the table can't be safely handled
  */
+const TAIL_SLACK = { MapPins: new Set(['Name', 'FlavourText']) };
+
 export function patchTable(origBytes, tableName, schema, validFor, translate) {
   let headers;
   try {
@@ -53,9 +55,16 @@ export function patchTable(origBytes, tableName, schema, validFor, translate) {
   // refuse to touch the table rather than corrupt it.
   const last = headers[headers.length - 1];
   const schemaRowLength = headers.length ? last.offset + getHeaderLength(last, datFile) : 0;
-  if (schemaRowLength !== rowLength) return null;
+  // 17.12.2026 (PoE2 1.0.0c): GGG дописали колонки в КІНЕЦЬ рядка, а спільнотна схема ще стара. Для таблиць зі списку
+  // дозволяємо лишок у кінці рядка й перекладаємо ЛИШЕ колонки на початку (їхні зсуви перевірені витягом: рядки читаються осмислено).
+  let onlyCols = null;
+  if (schemaRowLength !== rowLength) {
+    onlyCols = TAIL_SLACK[tableName];
+    if (!onlyCols || rowLength < schemaRowLength) return null;
+  }
 
-  const strHeaders = scalarStringHeaders(headers);
+  let strHeaders = scalarStringHeaders(headers);
+  if (onlyCols) strHeaders = strHeaders.filter((h) => onlyCols.has(h.name));
   if (!strHeaders.length && !arrayStringHeaders(headers, tableName).length) return { bytes: Buffer.from(origBytes), stats: { rows: rowCount, columns: 0, changed: 0 } };
 
   // Pre-read each string column's values (uses the reference reader => correct).
@@ -87,7 +96,7 @@ export function patchTable(origBytes, tableName, schema, validFor, translate) {
 
   // Масиви: нові рядки дописуються в кінець, потім новий масив 8-байтових посилань (незмінені елементи — старі
   // посилання), а в рядку таблиці міняється лише посилання на масив (кількість та сама). Решта байтів — без змін.
-  const arrHeaders = arrayStringHeaders(headers, tableName);
+  const arrHeaders = onlyCols ? [] : arrayStringHeaders(headers, tableName);
   for (const header of arrHeaders) {
     const values = readColumn(header, datFile);
     const { memsize } = datFile;
