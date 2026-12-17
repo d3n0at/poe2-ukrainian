@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { execSync, spawnSync, spawn } from 'child_process';
 import os from 'os';
+import { getSteamLibraries, getEpicInstalls, storeOf } from './find.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 process.chdir(root);
@@ -55,30 +56,6 @@ function fail(text) {
 // -----------------------------------------
 // Пошук гри
 // -----------------------------------------
-function getSteamLibraries() {
-    const libs = new Set();
-    try {
-        const out = execSync('reg query "HKCU\\SOFTWARE\\Valve\\Steam" /v SteamPath', { stdio: 'pipe' }).toString();
-        const match = out.match(/SteamPath\s+REG_SZ\s+(.+)/);
-        if (match) libs.add(match[1].trim().replace(/\\\\/g, '\\'));
-    } catch {}
-
-    const list = Array.from(libs);
-    for (const steam of list) {
-        const vdf = path.join(steam, 'steamapps', 'libraryfolders.vdf');
-        if (fs.existsSync(vdf)) {
-            try {
-                const text = fs.readFileSync(vdf, 'utf8');
-                const matches = text.matchAll(/"path"\s+"([^"]+)"/g);
-                for (const m of matches) {
-                    libs.add(m[1].replace(/\\\\/g, '\\'));
-                }
-            } catch {}
-        }
-    }
-    return Array.from(libs);
-}
-
 function findPoe2() {
     if (process.env.POE2_DIR && fs.existsSync(path.join(process.env.POE2_DIR, 'Bundles2', '_.index.bin'))) {
         return process.env.POE2_DIR;
@@ -87,13 +64,19 @@ function findPoe2() {
     if (fs.existsSync(path.join(parent, 'Bundles2', '_.index.bin'))) {
         return parent; // LBK unpacked into game dir
     }
+    const found = [];
     for (const lib of getSteamLibraries()) {
         const p = path.join(lib, 'steamapps', 'common', 'Path of Exile 2');
-        if (fs.existsSync(path.join(p, 'Bundles2', '_.index.bin'))) {
-            return p;
-        }
+        if (fs.existsSync(path.join(p, 'Bundles2', '_.index.bin'))) found.push(p);
     }
-    return null;
+    for (const e of getEpicInstalls()) found.push(e.dir);
+    const uniq = [...new Map(found.map((p) => [path.resolve(p).toLowerCase(), path.resolve(p)])).values()];
+    if (uniq.length > 1) {
+        // Раніше брали першу Steam-копію мовчки: у кого гра і в Steam, і в Epic, переклад ішов не туди, куди чекали.
+        fail('Знайшов кілька копій Path of Exile 2:\n' + uniq.map((p) => `  ${p}  (${storeOf(p) === 'epic' ? 'Epic Games' : 'Steam'})`).join('\n')
+            + '\nОберіть одну: у командному рядку set POE2_DIR=<шлях з переліку> і запустіть INSTALL.bat з того ж вікна.\nАбо розпакуйте архів прямо в теку потрібної гри.');
+    }
+    return uniq[0] ?? null;
 }
 
 // -----------------------------------------
@@ -211,7 +194,12 @@ const game = findPoe2();
 if (!game) {
     fail("Не знайшов Path of Exile 2. Задайте шлях: set POE2_DIR=D:\\...\\Path of Exile 2 та запустіть INSTALL.bat знову.");
 }
-say(`  Знайдено: ${game}`);
+const store = storeOf(game);
+say(`  Знайдено: ${game}${store === 'epic' ? ' (Epic Games)' : store === 'steam' ? ' (Steam)' : ''}`);
+if (store === 'epic') {
+    const e = getEpicInstalls().find((x) => path.resolve(x.dir).toLowerCase() === path.resolve(game).toLowerCase());
+    if (e?.version) say(`  Гра: Epic ${e.version}`);
+}
 // збірка встановленої гри — з appmanifest Steam (steamapps\\appmanifest_2694490.acf поруч із common)
 try {
     const acf = fs.readFileSync(path.join(game, '..', '..', 'appmanifest_2694490.acf'), 'utf8');
@@ -298,6 +286,29 @@ function hasFiles(dir) {
     return false;
 }
 
+// Бекап для видалення без лаунчера (17.12.2026): ApplyPolish не чіпає бандли гри — пише новий Bundles2\LibGGPK3\*.bundle.bin
+// і переписує лише Bundles2\_.index.bin. Тож видалення = повернути індекс + прибрати LibGGPK3 + повернути субтитри роликів.
+// Індекс копіюємо, лише коли він ще не наш (гра чиста або щойно оновилась); state.applied — sha256 індексу після нашого запису.
+const B = await import('./backup.mjs');
+const BK = B.backupDir(game);
+const indexPath = B.indexFile(game);
+let bkState = B.readState(game);
+const indexNow = B.sha256File(indexPath);
+if (bkState.applied === indexNow) {
+    log('  Індекс уже наш (бекап від попереднього встановлення лишається).');
+} else if (await B.liveIsTranslated(game)) {
+    // переклад стоїть від версії без бекапу (до 2.0.9) — чистого індексу взяти нізвідки
+    bkState = { original: null, applied: null, store, date: new Date().toISOString() };
+    B.writeState(game, bkState);
+    say('  Переклад уже стоїть від старої версії: бекапу оригіналу нема, видалення — через перевірку файлів гри в лаунчері.', 'Gray');
+} else {
+    fs.mkdirSync(BK, { recursive: true });
+    fs.copyFileSync(indexPath, path.join(BK, '_.index.bin'));
+    bkState = { original: indexNow, applied: null, store, date: new Date().toISOString() };
+    B.writeState(game, bkState);
+    say('  Збережено оригінальний індекс гри (для видалення перекладу).', 'Gray');
+}
+
 if (!hasFiles(staging)) {
     say('  Усі файли вже перекладені (немає нових змін для запису).');
 } else {
@@ -306,9 +317,12 @@ if (!hasFiles(staging)) {
         staging
     ]);
     if (resInject !== 0) {
-        fail('Запис у гру не вдався. Відкотити можна через Steam: Перевірити цілісність файлів гри.');
+        fail('Запис у гру не вдався. Відкотити: запустіть INSTALL.bat /uninstall' + (store === 'epic'
+            ? ' або в Epic Games: Бібліотека -> Path of Exile 2 -> ... -> Керувати -> Перевірити.'
+            : ' або Steam: Перевірити цілісність файлів гри.'));
     }
 }
+if (bkState.original) { bkState.applied = B.sha256File(indexPath); B.writeState(game, bkState); }
 
 // Субтитри роликів-переходів лежать поза бандлами (Art/Videos/*_EN.srt): текст наш, таймінг з файлу гри.
 // Кількість реплік не збіглась (гру оновили) — файл не чіпаємо, ролик лишиться англійською.
@@ -321,6 +335,12 @@ try {
         if (!fs.existsSync(file)) continue;
         const cues = fs.readFileSync(file, 'utf8').replace(/^﻿/, '').replace(/\r/g, '').trim().split(/\n\s*\n/);
         if (cues.length !== lines.length) { log(`  srt ${name}: реплік ${cues.length}, у перекладі ${lines.length} — пропущено`); continue; }
+        // оригінал субтитрів — у бекап, якщо файл ще англійський (без кирилиці)
+        if (!B.hasCyrillic(cues.join(''))) {
+            const srtBk = path.join(BK, 'Videos', `${name}_EN.srt`);
+            fs.mkdirSync(path.dirname(srtBk), { recursive: true });
+            fs.copyFileSync(file, srtBk);
+        }
         const out = cues.map((c, i) => { const l = c.split('\n'); return [l[0], l[1], ...lines[i]].join('\r\n'); });
         fs.writeFileSync(file, '﻿' + out.join('\r\n\r\n') + '\r\n', 'utf8');
         ok++;
@@ -347,4 +367,4 @@ if (fs.existsSync(configPath)) {
 
 say('\nГотово! Запустіть гру (мова в налаштуваннях — English).', 'Green');
 say('Після кожного оновлення гри запускайте INSTALL.bat знову.', 'Gray');
-say('Видалити переклад: Steam -> Path of Exile 2 -> Властивості -> Встановлені файли -> Перевірити цілісність файлів гри.', 'Gray');
+say('Видалити переклад: INSTALL.bat /uninstall (або «Видалити» в LBK Launcher).', 'Gray');

@@ -29,7 +29,11 @@ type "%~dp0install.log"
 exit /b %RC%
 
 :uninstall
-start "" "steam://validate/2694490"
+set "NODE_EXE=%~dp0node\node.exe"
+if not exist "%NODE_EXE%" set "NODE_EXE=node"
+rem own rollback (index backup); falls back to Steam validate / Epic verify hint inside
+"%NODE_EXE%" "%~dp0src\uninstall.mjs"
+if errorlevel 1 exit /b 1
 if not exist "%~dp0..\Bundles2\_.index.bin" exit /b 0
 if not exist "%~dp0src\install.mjs" exit /b 0
 cd /d "%~dp0.."
