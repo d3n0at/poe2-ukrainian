@@ -29,10 +29,19 @@ async function ensureDir(filePath) {
   await fs.mkdir(path.dirname(filePath), { recursive: true });
 }
 
+// Skill names stay English (gems, buffs, shop tags); the decision is made per column.
+const CURSE_TERMS = new Set(['Enfeeble', 'Vulnerability', 'Despair', 'Temporal Chains', 'Elemental Weakness', 'Conductivity', 'Magma Barrier']);
+function keepEnglishSkill(skillNames, table, column, src) {
+  if (table === 'ActiveSkills' && column === 'DisplayedName') return !src.startsWith('Command:');
+  if ((table === 'BuffDefinitions' || table === 'ShopTag') && column === 'Name') return skillNames.has(src);
+  return table === 'KeywordPopups' && column === 'Term' && CURSE_TERMS.has(src);
+}
+
 async function main() {
   const gzippedCache = await fs.readFile(CACHE_FILE);
   const cacheStr = zlib.gunzipSync(gzippedCache).toString('utf-8');
   const cache = JSON.parse(cacheStr);
+  const skillNames = new Set(JSON.parse(await fs.readFile(path.join(import.meta.dirname, 'skill_names_en.json'), 'utf-8')));
 
   let appliedHashes = {};
   try {
@@ -114,7 +123,11 @@ async function main() {
     if (!t.columns.some((c) => c.type === 'string')) continue;
     seen.add(t.name);
 
-    const tr = (src, ctx) => shouldTranslate(ctx.column, src, ctx.table) ? (cache[src] ?? null) : null;
+    const tr = (src, ctx) => {
+        if (t.name === 'ClientStrings' && ctx.column === 'Text' && src === 's') return 'с';
+        if (keepEnglishSkill(skillNames, t.name, ctx.column, src)) return null;
+        return shouldTranslate(ctx.column, src, ctx.table) ? (cache[src] ?? null) : null;
+    };
     const c64 = `${POE2_LANG_PATH.English}/${t.name}.datc64`;
     await processFile(c64, false, (buf) => {
         try {
