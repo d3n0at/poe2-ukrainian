@@ -25,7 +25,7 @@
 | | |
 |---|---|
 | Версія гри | **1.0.0c** (Steam build 27491293, оновлення від 18.12.2026), ліга Conquerors of Wraeclast |
-| Версія перекладу | v2.0.11 (19.12.2026) |
+| Версія перекладу | v2.0.12 (22.12.2026) |
 | Платформи | Windows, SteamOS / Steam Deck (Proton), macOS |
 | Магазини | Steam, Epic Games (macOS: Steam) |
 
