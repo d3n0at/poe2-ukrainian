@@ -25,7 +25,7 @@
 | | |
 |---|---|
 | Версія гри | **1.0.0c** (Steam build 27491293, оновлення від 18.12.2026), ліга Conquerors of Wraeclast |
-| Версія перекладу | v2.0.12 (22.12.2026) |
+| Версія перекладу | v2.0.13 (23.12.2026) |
 | Платформи | Windows, SteamOS / Steam Deck (Proton), macOS |
 | Магазини | Steam, Epic Games (macOS: Steam) |
 
@@ -70,6 +70,10 @@
 
 ### SteamOS / Steam Deck / Linux вручну
 Розпакуйте архів LBK-версії в теку гри (`steamapps/common/Path of Exile 2`) і запустіть `poe2-ukrainian/INSTALL.bat` через Proton (гра закрита). Перевірено на Proton Experimental. Під Proton вивід інсталятора пишеться у файл `poe2-ukrainian/install.log`: надішліть його, якщо щось не так.
+
+## Прайс-чек
+
+Щоб перевірка цін працювала з українізатором, запустіть безкоштовну програму [VaalCheck](https://github.com/d3n0at/poe2-vaalcheck/releases/latest). Вона сама підставляє прайс-чекеру англійський опис предмета. Перевірено з Exiled Exchange 2.
 
 ## Після оновлення гри
 
