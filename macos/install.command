@@ -60,6 +60,8 @@ elif [ "$NOW" = "$BASE" ]; then
   for f in "$HERE"/files/Art/Videos/*.srt; do b=$(basename "$f"); [ -f "$GAME/Art/Videos/$b" ] && cp "$GAME/Art/Videos/$b" "$BK/Videos/$b"; done
   printf 'original=%s\napplied=%s\n' "$BASE" "$APPLIED" > "$BK/state.txt"
   say "Збережено оригінальні файли гри: $BK"
+elif [ -f "$BK/state.txt" ] && [ "$NOW" = "$(grep '^applied=' "$BK/state.txt" | cut -d= -f2)" ] && [ "$(sha "$BK/_.index.bin")" = "$BASE" ]; then
+  say "Стоїть попередня версія перекладу — оновлюю. Збережені оригінали гри лишаються: $BK"
 elif [ -f "$BK/state.txt" ]; then
   fail "Гру оновлено після встановлення перекладу, а цей архів зроблено під іншу версію. Спершу: Steam -> Path of Exile 2 -> Властивості -> Встановлені файли -> Перевірити цілісність файлів гри; потім візьміть переклад під нову версію гри."
 else
@@ -74,6 +76,7 @@ mkdir -p "$GAME/Bundles2/LibGGPK3"
 done
 grep -q '^FAIL' "$LOG" && fail "Не всі файли записано (див. журнал)."
 cp "$HERE/files/Bundles2/_.index.bin" "$IDX.tmp" && mv -f "$IDX.tmp" "$IDX" || fail "Не вдалось записати індекс."
+[ -f "$BK/_.index.bin" ] && printf 'original=%s\napplied=%s\n' "$BASE" "$APPLIED" > "$BK/state.txt"
 
 # 4. Перевірка: контрольні суми всіх файлів
 bad=0
