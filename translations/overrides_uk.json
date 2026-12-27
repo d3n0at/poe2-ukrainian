@@ -39238,5 +39238,8 @@
  "Endgame Missions are battles that take place across the Atlas.\r\n\r\nThey can be started by selecting an accessible Mission on the Atlas and providing a [Waystone].\r\n\r\nYou will head to the battlefield where you must ready your troops for war.": "Ендгейм-місії — це битви, що відбуваються по всьому Атласу.\r\n\r\nЇх можна розпочати, обравши доступну місію на Атласі та використавши [Waystone|Waystone].\r\n\r\nТи вирушиш на поле бою, де мусиш підготувати свої війська до війни.",
  "Creates an object in your hideout. Opens to your Stash Tab with the Waystone Affinity set.": "Створює об'єкт у твоїй схованці. Відкриває твою вкладку сховища зі спорідненістю до Waystones.",
  "Creates an object in your hideout. Opens to the Guild Stash Tab with the Waystone Affinity set.": "Створює об'єкт у твоїй схованці. Відкриває вкладку гільдійського сховища зі спорідненістю до Waystones.",
- "Creates an object in your hideout. Keeps track of the number of White, Yellow and Red Waystones you have completed.": "Створює об'єкт у твоїй схованці. Відстежує кількість завершених білих, жовтих і червоних Waystones."
+ "Creates an object in your hideout. Keeps track of the number of White, Yellow and Red Waystones you have completed.": "Створює об'єкт у твоїй схованці. Відстежує кількість завершених білих, жовтих і червоних Waystones.",
+ "Defeat {0}": "Переможи: {0}",
+ "<<endgame_objective_bullet_point>>[MapBoss| Defeat {0}]": "<<endgame_objective_bullet_point>>[MapBoss|Перемогти: {0}]",
+ "<<endgame_objective_bullet_point>>[MapBossMapDrop| Defeat {0}]": "<<endgame_objective_bullet_point>>[MapBossMapDrop|Перемогти: {0}]"
 }
